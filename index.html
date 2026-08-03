@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学生出勤记录</title>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f0f2f5;
+    color: #333;
+    min-height: 100vh;
+  }
+  .container { max-width: 800px; margin: 0 auto; padding: 20px; }
+
+  /* --- Login Page --- */
+  .login-box {
+    max-width: 400px;
+    margin: 80px auto 0;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    overflow: hidden;
+  }
+  .login-header {
+    background: #4a6cf7;
+    color: #fff;
+    padding: 28px 24px 20px;
+    text-align: center;
+  }
+  .login-header h1 { font-size: 24px; margin-bottom: 4px; }
+  .login-header p { font-size: 14px; opacity: 0.8; }
+  .login-tabs {
+    display: flex;
+    border-bottom: 1px solid #eee;
+  }
+  .login-tab {
+    flex: 1;
+    text-align: center;
+    padding: 14px 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: #999;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+  }
+  .login-tab.active {
+    color: #4a6cf7;
+    border-bottom-color: #4a6cf7;
+  }
+  .login-body { padding: 24px; }
+  .login-body .form-group { margin-bottom: 16px; }
+  .login-body label {
+    display: block;
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  .login-body select,
+  .login-body input {
+    width: 100%;
+    padding: 10px 14px;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .login-body select:focus,
+  .login-body input:focus { border-color: #4a6cf7; }
+  .login-body .btn { width: 100%; margin-top: 4px; }
+  .login-error {
+    color: #ff4757;
+    font-size: 13px;
+    margin-bottom: 12px;
+    display: none;
+  }
+
+  /* --- Header --- */
+  header {
+    background: #4a6cf7;
+    color: #fff;
+    padding: 14px 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  header h1 { font-size: 20px; font-weight: 600; }
+  header .header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .role-badge {
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-weight: 500;
+  }
+  .role-badge.teacher { background: rgba(255,255,255,0.25); }
+  .role-badge.parent { background: rgba(46,213,115,0.35); }
+  .sync-badge {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+  }
+  .sync-badge.online { background: rgba(46,213,115,0.35); }
+  .sync-badge.offline { background: rgba(255,255,255,0.2); }
+  .sync-badge.local { background: rgba(255,165,2,0.35); }
+  .btn-logout {
+    background: rgba(255,255,255,0.15);
+    border: none;
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background 0.2s;
+  }
+  .btn-logout:hover { background: rgba(255,255,255,0.3); }
+
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: #555;
+  }
+
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  .btn-primary { background: #4a6cf7; color: #fff; }
+  .btn-primary:hover { background: #3b5de7; }
+  .btn-danger { background: #ff4757; color: #fff; }
+  .btn-danger:hover { background: #e8414f; }
+  .btn-sm { padding: 6px 14px; font-size: 13px; }
+  .btn-outline {
+    background: #fff;
+    color: #666;
+    border: 1px solid #ddd;
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  .btn-outline:hover { border-color: #4a6cf7; color: #4a6cf7; }
+  .btn-outline-danger {
+    background: #fff;
+    color: #ff4757;
+    border: 1px solid #ff4757;
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  .btn-outline-danger:hover { background: #ff4757; color: #fff; }
+  .btn-outline-success {
+    background: #fff;
+    color: #2ed573;
+    border: 1px solid #2ed573;
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  .btn-outline-success:hover { background: #2ed573; color: #fff; }
+
+  /* --- Student List --- */
+  .student-list { list-style: none; }
+  .student-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .student-item:last-child { border-bottom: none; }
+  .student-item:hover { background: #f5f7ff; }
+  .student-name {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .student-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: #4a6cf7;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .student-actions { display: flex; gap: 6px; align-items: center; }
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: #999;
+  }
+  .parent-code-set { font-size: 11px; color: #2ed573; margin-left: 6px; }
+  .parent-code-unset { font-size: 11px; color: #ffa502; margin-left: 6px; }
+
+  /* --- Add Student Form --- */
+  .add-form { display: flex; gap: 10px; margin-bottom: 12px; }
+  .add-form input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .add-form input:focus { border-color: #4a6cf7; }
+  .parent-code-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .parent-code-row input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .parent-code-row input:focus { border-color: #4a6cf7; }
+  .hint-text { font-size: 12px; color: #aaa; margin-top: 4px; }
+
+  /* --- Attendance Detail --- */
+  .student-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .student-header .info h2 { font-size: 18px; }
+  .student-header .info p { font-size: 13px; color: rgba(255,255,255,0.7); }
+
+  .month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .month-nav .month-label { font-size: 18px; font-weight: 600; }
+
+  .stats {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .stat-item {
+    flex: 1;
+    min-width: 65px;
+    text-align: center;
+    padding: 10px 6px;
+    border-radius: 8px;
+    background: #f8f9fa;
+  }
+  .stat-item .num { font-size: 20px; font-weight: 700; }
+  .stat-item .label { font-size: 11px; color: #888; margin-top: 2px; }
+  .stat-item.present .num { color: #2ed573; }
+  .stat-item.absent .num { color: #ff4757; }
+  .stat-item.quiz .num { color: #e65100; }
+  .stat-item.word .num { color: #1565c0; }
+
+  .calendar {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+  .calendar .weekday {
+    text-align: center;
+    font-size: 12px;
+    color: #999;
+    font-weight: 500;
+    padding: 6px 0;
+  }
+  .calendar .day {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.2s;
+    position: relative;
+    border: 2px solid transparent;
+  }
+  .calendar .day.empty { cursor: default; }
+  .calendar .day.clickable { cursor: pointer; }
+  .calendar .day.present { background: #e8f8ef; color: #2ed573; border-color: #2ed573; }
+  .calendar .day.absent { background: #fde8ea; color: #ff4757; border-color: #ff4757; }
+  .calendar .day.none { background: #f8f9fa; color: #666; border-color: #e8e8e8; }
+  .calendar .day.today { font-weight: 700; box-shadow: 0 0 0 2px #4a6cf7; }
+  .calendar .day.clickable:hover { transform: scale(1.08); }
+
+  .day .tag-badge {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    font-size: 8px;
+    line-height: 1;
+    padding: 1px 2px;
+    border-radius: 2px;
+    font-weight: 700;
+    pointer-events: auto;
+    cursor: pointer;
+    z-index: 2;
+  }
+  .day .tag-badge.quiz { background: #ffa726; color: #fff; }
+  .day .tag-badge.word { background: #42a5f5; color: #fff; }
+  .day .tag-badge.quiz:hover, .day .tag-badge.word:hover { transform: scale(1.15); }
+
+  .legend {
+    display: flex;
+    gap: 12px;
+    margin-top: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: #666;
+  }
+  .legend-dot {
+    width: 12px; height: 12px;
+    border-radius: 3px;
+    border: 2px solid;
+  }
+  .legend-dot.present { background: #e8f8ef; border-color: #2ed573; }
+  .legend-dot.absent { background: #fde8ea; border-color: #ff4757; }
+  .legend-dot.none { background: #f8f9fa; border-color: #e8e8e8; }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* --- Modal --- */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-box {
+    background: #fff;
+    border-radius: 16px;
+    padding: 24px;
+    width: 340px;
+    max-width: 90vw;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+  .modal-box h3 { font-size: 18px; margin-bottom: 4px; }
+  .modal-box .modal-date { font-size: 13px; color: #999; margin-bottom: 16px; }
+  .modal-box .modal-section { margin-bottom: 16px; }
+  .modal-box .modal-section label { display: block; font-size: 14px; font-weight: 500; color: #555; margin-bottom: 8px; }
+  .modal-box .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+
+  .status-btns { display: flex; gap: 6px; }
+  .status-btn {
+    flex: 1;
+    padding: 8px 4px;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+    transition: all 0.2s;
+    background: #fff;
+    color: #999;
+  }
+  .status-btn.active-present { border-color: #2ed573; background: #e8f8ef; color: #2ed573; }
+  .status-btn.active-absent { border-color: #ff4757; background: #fde8ea; color: #ff4757; }
+  .status-btn.active-none { border-color: #ccc; background: #f5f5f5; color: #999; }
+  .status-btn:hover { border-color: #4a6cf7; }
+
+  .tag-btns { display: flex; gap: 8px; }
+  .tag-btn {
+    flex: 1;
+    padding: 10px;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: center;
+    transition: all 0.2s;
+    background: #fff;
+    color: #999;
+  }
+  .tag-btn.active-quiz { border-color: #ffa726; background: #fff3e0; color: #e65100; }
+  .tag-btn.active-word { border-color: #42a5f5; background: #e3f2fd; color: #1565c0; }
+  .tag-btn:hover { border-color: #4a6cf7; }
+  .tag-btn .paper-link {
+    display: block;
+    font-size: 11px;
+    margin-top: 4px;
+    text-decoration: underline;
+    color: inherit;
+  }
+
+  /* --- Paper Page --- */
+  .paper-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .paper-item {
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #eee;
+    position: relative;
+  }
+  .paper-item img {
+    width: 100%;
+    display: block;
+    cursor: pointer;
+  }
+  .paper-item .paper-del {
+    position: absolute;
+    top: 4px; right: 4px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.5);
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .paper-item .paper-del:hover { background: rgba(255,0,0,0.7); }
+  .upload-area {
+    border: 2px dashed #ddd;
+    border-radius: 12px;
+    padding: 30px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 12px;
+  }
+  .upload-area:hover { border-color: #4a6cf7; background: #f5f7ff; }
+  .upload-area p { color: #999; font-size: 14px; margin-top: 6px; }
+  .upload-area input { display: none; }
+
+  .lightbox {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 300;
+    align-items: center;
+    justify-content: center;
+  }
+  .lightbox.active { display: flex; }
+  .lightbox img {
+    max-width: 95vw;
+    max-height: 95vh;
+    border-radius: 8px;
+  }
+  .lightbox .lb-close {
+    position: absolute;
+    top: 20px; right: 20px;
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #333;
+    color: #fff;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 14px;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    z-index: 400;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 500px) {
+    .container { padding: 12px; }
+    .login-box { margin-top: 40px; }
+    .stats { gap: 4px; }
+    .stat-item { min-width: 50px; padding: 8px 4px; }
+    .stat-item .num { font-size: 16px; }
+    .calendar .day { font-size: 12px; }
+    .student-actions { flex-wrap: wrap; }
+    .paper-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- ==================== LOGIN PAGE ==================== -->
+  <div id="page-login" class="page active">
+    <div class="login-box">
+      <div class="login-header">
+        <h1>学生出勤记录</h1>
+        <p>请选择身份登录</p>
+      </div>
+      <div class="login-tabs">
+        <div class="login-tab active" data-tab="teacher" onclick="switchLoginTab('teacher')">老师登录</div>
+        <div class="login-tab" data-tab="parent" onclick="switchLoginTab('parent')">家长登录</div>
+      </div>
+      <div class="login-body">
+        <div id="login-teacher">
+          <div class="form-group">
+            <label>老师密码</label>
+            <input type="password" id="teacher-password" placeholder="请输入老师密码" onkeydown="if(event.key==='Enter')teacherLogin()" />
+          </div>
+          <div class="login-error" id="teacher-error">密码错误，请重试</div>
+          <button class="btn btn-primary" onclick="teacherLogin()">进入管理</button>
+        </div>
+        <div id="login-parent" style="display:none;">
+          <div class="form-group">
+            <label>选择孩子</label>
+            <select id="parent-student-select"></select>
+          </div>
+          <div class="form-group">
+            <label>家长密码</label>
+            <input type="password" id="parent-code" placeholder="请输入家长密码" onkeydown="if(event.key==='Enter')parentLogin()" />
+          </div>
+          <div class="login-error" id="parent-error">密码错误，请重试</div>
+          <button class="btn btn-primary" onclick="parentLogin()">查看出勤</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TEACHER: STUDENT LIST ==================== -->
+  <div id="page-list" class="page">
+    <header>
+      <h1>学生出勤记录</h1>
+      <div class="header-right">
+        <span class="sync-badge offline" id="sync-badge">🌐 本地</span>
+        <span class="role-badge teacher">老师</span>
+        <button class="btn-logout" onclick="logout()">退出登录</button>
+      </div>
+    </header>
+    <div class="card">
+      <div class="card-title">添加学生</div>
+      <div class="add-form">
+        <input type="text" id="student-name-input" placeholder="输入学生姓名..." maxlength="20" />
+        <button class="btn btn-primary" onclick="addStudent()">添加</button>
+      </div>
+      <div class="parent-code-row">
+        <input type="text" id="parent-code-input" placeholder="家长密码（可选，留空则家长无法登录）" maxlength="10" />
+        <button class="btn btn-outline" onclick="setParentCodeForNew()">设置</button>
+      </div>
+      <div class="hint-text">添加学生前，先填写家长密码（可选），家长凭此密码登录查看自己孩子的出勤</div>
+    </div>
+    <div class="card">
+      <div class="card-title">学生列表</div>
+      <ul class="student-list" id="student-list"></ul>
+    </div>
+  </div>
+
+  <!-- ==================== TEACHER: ATTENDANCE DETAIL ==================== -->
+  <div id="page-detail" class="page">
+    <header style="padding: 12px 20px;">
+      <button class="btn-outline" onclick="showList()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;">&#8592; 返回</button>
+      <div class="student-header" style="flex:1;">
+        <div class="info">
+          <h2 id="t-name">姓名</h2>
+          <p id="t-subtitle">出勤记录 · 点击日期操作</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="role-badge teacher">老师</span>
+      </div>
+    </header>
+    <div class="card">
+      <div class="month-nav">
+        <button class="btn-outline" onclick="changeMonth(-1)">‹ 上个月</button>
+        <span class="month-label" id="month-label">2026年 8月</span>
+        <button class="btn-outline" onclick="changeMonth(1)">下个月 ›</button>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="calendar" id="calendar"></div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-dot present"></span>出勤</span>
+        <span class="legend-item"><span class="legend-dot absent"></span>缺勤</span>
+        <span class="legend-item"><span class="legend-dot none"></span>未记录</span>
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:8px;">
+      <button class="btn btn-outline-danger" onclick="clearCurrentMonth()">清除本月记录</button>
+    </div>
+  </div>
+
+  <!-- ==================== PARENT: ATTENDANCE VIEW ==================== -->
+  <div id="page-parent" class="page">
+    <header style="padding: 12px 20px;">
+      <div class="student-header" style="flex:1;">
+        <div class="info">
+          <h2 id="p-name">姓名</h2>
+          <p id="p-subtitle">出勤记录（只读）</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="sync-badge offline" id="p-sync-badge">🌐 本地</span>
+        <span class="role-badge parent">家长</span>
+        <button class="btn-logout" onclick="logout()">退出</button>
+      </div>
+    </header>
+    <div class="card">
+      <div class="month-nav">
+        <button class="btn-outline" onclick="changeMonth(-1)">‹ 上个月</button>
+        <span class="month-label" id="p-month-label">2026年 8月</span>
+        <button class="btn-outline" onclick="changeMonth(1)">下个月 ›</button>
+      </div>
+      <div class="stats" id="p-stats"></div>
+      <div class="calendar" id="p-calendar"></div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-dot present"></span>出勤</span>
+        <span class="legend-item"><span class="legend-dot absent"></span>缺勤</span>
+        <span class="legend-item"><span class="legend-dot none"></span>未记录</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PAPER VIEW PAGE ==================== -->
+  <div id="page-paper" class="page">
+    <header style="padding: 12px 20px;">
+      <button class="btn-outline" onclick="closePaper()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;">&#8592; 返回</button>
+      <div class="student-header" style="flex:1;">
+        <div class="info">
+          <h2 id="paper-title">试卷</h2>
+          <p id="paper-subtitle">日期 · 类型</p>
+        </div>
+      </div>
+    </header>
+    <div class="card">
+      <div class="card-title">上传图片</div>
+      <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()">
+        <div style="font-size:36px;color:#ccc;">+</div>
+        <p>点击上传图片（支持 JPG / PNG）</p>
+        <input type="file" id="file-input" accept="image/*" multiple onchange="uploadImages(event)" />
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title" id="paper-count">图片 (0)</div>
+      <div class="paper-grid" id="paper-grid"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ==================== DATE ACTION MODAL ==================== -->
+<div class="modal-overlay" id="date-modal">
+  <div class="modal-box">
+    <h3 id="modal-date-label">8月15日</h3>
+    <div class="modal-date" id="modal-student-label">学生姓名</div>
+    <div class="modal-section">
+      <label>出勤状态</label>
+      <div class="status-btns">
+        <div class="status-btn" data-status="present" onclick="setModalStatus('present')">出勤</div>
+        <div class="status-btn" data-status="absent" onclick="setModalStatus('absent')">缺勤</div>
+        <div class="status-btn" data-status="none" onclick="setModalStatus('none')">未记录</div>
+      </div>
+    </div>
+    <div class="modal-section">
+      <label>附加标记</label>
+      <div class="tag-btns">
+        <div class="tag-btn" data-tag="小测" onclick="toggleModalTag('小测')">
+          📝 小测
+          <span class="paper-link" id="modal-link-小测" style="display:none;" onclick="event.stopPropagation();openPaper('小测')">查看试卷 →</span>
+        </div>
+        <div class="tag-btn" data-tag="单词" onclick="toggleModalTag('单词')">
+          📖 单词
+          <span class="paper-link" id="modal-link-单词" style="display:none;" onclick="event.stopPropagation();openPaper('单词')">查看试卷 →</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeDateModal()">关闭</button>
+      <button class="btn btn-primary" onclick="saveDateModal()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('active')">
+  <button class="lb-close" onclick="document.getElementById('lightbox').classList.remove('active')">&times;</button>
+  <img id="lightbox-img" src="" />
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ===================================================================
+  //  🔧 请在这里填入你的 Firebase 配置
+  //  ===================================================================
+  // 1. 访问 https://console.firebase.google.com/ 创建项目
+  // 2. 左侧菜单 → 构建 → Realtime Database → 创建数据库
+  // 3. 安全规则设为: { "rules": { ".read": true, ".write": true } }
+  // 4. 项目设置 → 网页应用 → 复制下方配置并粘贴到下面
+  // ===================================================================
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyAPGxerzze46hDHAkFfR9_zErdpaIuXXX4',
+    authDomain: 'students-123-19614.firebaseapp.com',
+    databaseURL: 'https://students-123-19614-default-rtdb.firebaseio.com',
+    projectId: 'students-123-19614',
+    storageBucket: 'students-123-19614.firebasestorage.app',
+    messagingSenderId: '985777426812',
+    appId: '1:985777426812:web:6e32e2e437b8dd140454f9'
+  };
+  // ===================================================================
+
+  const TEACHER_PASSWORD_KEY = 'attendance_teacher_password';
+  const DEFAULT_TEACHER_PASSWORD = 'admin';
+  const STORAGE_KEY = 'attendance_data';
+
+  let data = { students: [], attendance: {} };
+  let userType = null;
+  let currentStudentId = null;
+  let currentYear = new Date().getFullYear();
+  let currentMonth = new Date().getMonth();
+  let pendingParentCode = '';
+  let firebaseReady = false;
+  let syncInProgress = false;
+
+  // Modal state
+  let modalDateStr = '';
+  let modalStatus = 'none';
+  let modalTags = { '小测': false, '单词': false };
+
+  // Paper state
+  let paperStudentId = '';
+  let paperDateStr = '';
+  let paperTag = '';
+
+  // ======================== FIREBASE ========================
+  function hasFirebaseConfig() {
+    return FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL;
+  }
+
+  async function initFirebase() {
+    if (!hasFirebaseConfig()) return false;
+    try {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      // Listen for real-time changes
+      firebase.database().ref('/').on('value', (snapshot) => {
+        if (syncInProgress) return;
+        if (snapshot.exists()) {
+          const remoteData = snapshot.val();
+          data = normalizeData(remoteData);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          refreshCurrentView();
+        }
+      });
+      firebaseReady = true;
+      updateSyncBadge(true);
+      return true;
+    } catch (e) {
+      console.error('Firebase 连接失败:', e);
+      firebaseReady = false;
+      updateSyncBadge(false);
+      return false;
+    }
+  }
+
+  function updateSyncBadge(online) {
+    document.querySelectorAll('#sync-badge, #p-sync-badge').forEach(el => {
+      if (el) {
+        el.textContent = online ? '☁ 云端' : '🌐 本地';
+        el.className = 'sync-badge ' + (online ? 'online' : 'local');
+      }
+    });
+  }
+
+  async function loadFromFirebase() {
+    if (!firebaseReady) return null;
+    try {
+      const snapshot = await firebase.database().ref('/').once('value');
+      if (snapshot.exists()) {
+        const val = normalizeData(snapshot.val());
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(val));
+        return val;
+      }
+    } catch (e) {
+      console.error('读取 Firebase 失败:', e);
+    }
+    return null;
+  }
+
+  async function saveToFirebase() {
+    if (!firebaseReady) return;
+    try {
+      syncInProgress = true;
+      // 分路径写入，避免全量覆盖导致数据过大
+      const updates = {};
+      updates['/students'] = data.students;
+      // 逐个学生写入出勤记录，避免一次写入过多数据
+      for (const sid of Object.keys(data.attendance)) {
+        updates['/attendance/' + sid] = data.attendance[sid];
+      }
+      await firebase.database().ref().update(updates);
+      syncInProgress = false;
+    } catch (e) {
+      syncInProgress = false;
+      console.error('保存到 Firebase 失败:', e);
+      showToast('⚠ 云端同步失败，数据已保存在本地');
+    }
+  }
+
+  function getDefaultData() {
+    return { students: [], attendance: {} };
+  }
+
+  function normalizeData(d) {
+    if (!d || typeof d !== 'object') return getDefaultData();
+    if (!Array.isArray(d.students)) d.students = [];
+    if (!d.attendance || typeof d.attendance !== 'object') d.attendance = {};
+    return d;
+  }
+
+  function loadLocalData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? normalizeData(JSON.parse(raw)) : getDefaultData();
+    } catch { return getDefaultData(); }
+  }
+
+  function saveLocalData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  // ======================== SAVE / LOAD ========================
+  async function loadData() {
+    // Try Firebase first if configured
+    if (hasFirebaseConfig()) {
+      const fbReady = await initFirebase();
+      if (fbReady) {
+        const fbData = await loadFromFirebase();
+        if (fbData) {
+          // Check if there's local data that hasn't been synced
+          const local = loadLocalData();
+          if (local.students && local.students.length > 0 &&
+              (!fbData.students || fbData.students.length === 0)) {
+            // Local has data, Firebase is empty → offer migration
+            data = normalizeData(local);
+            await saveToFirebase();
+            showToast('☁ 本地数据已上传到云端');
+          } else {
+            data = normalizeData(fbData);
+          }
+          migrateData();
+          return;
+        }
+      }
+    }
+    // Fallback to localStorage
+    data = loadLocalData();
+    migrateData();
+  }
+
+  function saveData() {
+    saveLocalData();
+    saveToFirebase();
+  }
+
+  // ======================== MIGRATION ========================
+  function migrateData() {
+    let changed = false;
+    data.students.forEach(s => {
+      if (s.parentCode !== '123456') { s.parentCode = '123456'; changed = true; }
+    });
+    Object.keys(data.attendance || {}).forEach(sid => {
+      Object.keys(data.attendance[sid]).forEach(dateStr => {
+        const val = data.attendance[sid][dateStr];
+        if (typeof val === 'string') {
+          data.attendance[sid][dateStr] = { status: val, tags: [], papers: {} };
+          changed = true;
+        }
+      });
+    });
+    if (changed) { saveLocalData(); if (firebaseReady) saveToFirebase(); }
+  }
+
+  // ======================== REFRESH ========================
+  function refreshCurrentView() {
+    if (!userType) return;
+    const activePage = document.querySelector('.page.active');
+    if (!activePage) return;
+    const id = activePage.id;
+    if (id === 'page-list') renderStudentList();
+    else if (id === 'page-detail') renderCalendar('', '');
+    else if (id === 'page-parent') renderParentView();
+    else if (id === 'page-paper') renderPaper();
+  }
+
+  function getRecord(studentId, dateStr) {
+    if (!data.attendance[studentId]) data.attendance[studentId] = {};
+    if (!data.attendance[studentId][dateStr]) {
+      data.attendance[studentId][dateStr] = { status: '', tags: [], papers: {} };
+    }
+    return data.attendance[studentId][dateStr];
+  }
+
+  function getStatus(studentId, dateStr) {
+    const r = data.attendance[studentId] && data.attendance[studentId][dateStr];
+    if (!r) return 'none';
+    if (typeof r === 'string') return r;
+    return r.status || 'none';
+  }
+
+  function getTags(studentId, dateStr) {
+    const r = data.attendance[studentId] && data.attendance[studentId][dateStr];
+    if (!r || typeof r === 'string') return [];
+    return r.tags || [];
+  }
+
+  function getPapers(studentId, dateStr, tag) {
+    const r = data.attendance[studentId] && data.attendance[studentId][dateStr];
+    if (!r || typeof r === 'string') return [];
+    return (r.papers && r.papers[tag]) || [];
+  }
+
+  // ======================== PAGE NAV ========================
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  // ======================== LOGIN ========================
+  function switchLoginTab(tab) {
+    document.querySelectorAll('.login-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+    document.getElementById('login-teacher').style.display = tab === 'teacher' ? 'block' : 'none';
+    document.getElementById('login-parent').style.display = tab === 'parent' ? 'block' : 'none';
+    document.getElementById('teacher-error').style.display = 'none';
+    document.getElementById('parent-error').style.display = 'none';
+  }
+
+  function teacherLogin() {
+    const pwd = document.getElementById('teacher-password').value;
+    if (pwd === getTeacherPassword()) {
+      userType = 'teacher';
+      showPage('page-list');
+      renderStudentList();
+      document.getElementById('teacher-password').value = '';
+      showToast('老师登录成功');
+    } else {
+      document.getElementById('teacher-error').style.display = 'block';
+      document.getElementById('teacher-password').value = '';
+      document.getElementById('teacher-password').focus();
+    }
+  }
+
+  function parentLogin() {
+    const select = document.getElementById('parent-student-select');
+    const studentId = select.value;
+    const code = document.getElementById('parent-code').value;
+    const student = data.students.find(s => s.id === studentId);
+    if (student && student.parentCode && code === student.parentCode) {
+      userType = 'parent';
+      currentStudentId = studentId;
+      currentYear = new Date().getFullYear();
+      currentMonth = new Date().getMonth();
+      renderParentView();
+      showPage('page-parent');
+      document.getElementById('parent-code').value = '';
+      showToast('欢迎，' + student.name + ' 的家长');
+    } else {
+      document.getElementById('parent-error').style.display = 'block';
+      document.getElementById('parent-code').value = '';
+      document.getElementById('parent-code').focus();
+    }
+  }
+
+  function logout() {
+    userType = null;
+    currentStudentId = null;
+    showPage('page-login');
+    document.getElementById('teacher-error').style.display = 'none';
+    document.getElementById('parent-error').style.display = 'none';
+    renderParentStudentSelect();
+  }
+
+  function getTeacherPassword() {
+    return localStorage.getItem(TEACHER_PASSWORD_KEY) || DEFAULT_TEACHER_PASSWORD;
+  }
+
+  // ======================== STUDENT LIST ========================
+  function renderStudentList() {
+    refreshParentStudentSelect();
+    const list = document.getElementById('student-list');
+    if (data.students.length === 0) {
+      list.innerHTML = '<div class="empty-state">📋 还没有学生，请在上方添加</div>';
+      return;
+    }
+    list.innerHTML = data.students.map(s => {
+      const initial = s.name.charAt(0);
+      const codeStatus = s.parentCode
+        ? '<span class="parent-code-set">✓ 已设密码</span>'
+        : '<span class="parent-code-unset">未设密码</span>';
+      return `
+        <li class="student-item">
+          <div class="student-name" onclick="viewAttendance('${s.id}')">
+            <span class="student-avatar">${initial}</span>
+            ${escapeHtml(s.name)} ${codeStatus}
+          </div>
+          <div class="student-actions">
+            <button class="btn btn-sm btn-outline-success" onclick="setParentCodePrompt('${s.id}', event)">设置密码</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteStudent('${s.id}', event)">删除</button>
+          </div>
+        </li>
+      `;
+    }).join('');
+  }
+
+  function setParentCodeForNew() {
+    pendingParentCode = document.getElementById('parent-code-input').value.trim();
+    showToast(pendingParentCode ? '家长密码已设置' : '密码为空，家长将无法登录');
+  }
+
+  function addStudent() {
+    const input = document.getElementById('student-name-input');
+    const name = input.value.trim();
+    if (!name) { showToast('请输入学生姓名'); return; }
+    if (data.students.some(s => s.name === name)) { showToast('该学生已存在'); return; }
+    const id = 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const code = pendingParentCode || '';
+    data.students.push({ id, name, parentCode: code });
+    data.attendance[id] = data.attendance[id] || {};
+    saveData();
+    renderStudentList();
+    input.value = '';
+    document.getElementById('parent-code-input').value = '';
+    pendingParentCode = '';
+    showToast(`已添加「${name}」`);
+  }
+
+  function deleteStudent(id, event) {
+    if (event) event.stopPropagation();
+    const student = data.students.find(s => s.id === id);
+    if (!student) return;
+    if (!confirm(`确定要删除「${student.name}」吗？`)) return;
+    data.students = data.students.filter(s => s.id !== id);
+    delete data.attendance[id];
+    saveData();
+    renderStudentList();
+    showToast(`已删除「${student.name}」`);
+  }
+
+  function setParentCodePrompt(id, event) {
+    if (event) event.stopPropagation();
+    const student = data.students.find(s => s.id === id);
+    if (!student) return;
+    const code = prompt(`为「${student.name}」设置家长密码\n（留空则清除密码）：`, student.parentCode || '');
+    if (code === null) return;
+    student.parentCode = code.trim();
+    saveData();
+    renderStudentList();
+    showToast(code.trim() ? '已设置家长密码' : '已清除家长密码');
+  }
+
+  // ======================== TEACHER: ATTENDANCE ========================
+  function viewAttendance(studentId) {
+    currentStudentId = studentId;
+    const student = data.students.find(s => s.id === studentId);
+    if (!student) return;
+    document.getElementById('t-name').textContent = student.name;
+    document.getElementById('t-subtitle').textContent = student.name + ' 的出勤记录 · 点击日期操作';
+    currentYear = new Date().getFullYear();
+    currentMonth = new Date().getMonth();
+    renderCalendar('', '');
+    showPage('page-detail');
+  }
+
+  function showList() {
+    renderStudentList();
+    showPage('page-list');
+  }
+
+  // ======================== PARENT: ATTENDANCE VIEW ========================
+  function renderParentView() {
+    const student = data.students.find(s => s.id === currentStudentId);
+    if (!student) return;
+    document.getElementById('p-name').textContent = student.name;
+    document.getElementById('p-subtitle').textContent = student.name + ' 的出勤记录（只读）';
+    renderCalendar('p-', 'p-');
+  }
+
+  // ======================== COMMON CALENDAR ========================
+  function changeMonth(delta) {
+    currentMonth += delta;
+    if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+    if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+    if (userType === 'parent') renderParentView();
+    else renderCalendar('', '');
+  }
+
+  function renderCalendar(prefix, idPrefix) {
+    const labelId = idPrefix + 'month-label';
+    const statsId = idPrefix + 'stats';
+    const calId = idPrefix + 'calendar';
+    const isEditable = userType === 'teacher';
+
+    const labelEl = document.getElementById(labelId) || document.getElementById('month-label');
+    const statsEl = document.getElementById(statsId) || document.getElementById('stats');
+    const calEl = document.getElementById(calId) || document.getElementById('calendar');
+
+    labelEl.textContent = `${currentYear}年 ${currentMonth + 1}月`;
+
+    const records = data.attendance[currentStudentId] || {};
+    let present = 0, absent = 0, total = 0, quizCount = 0, wordCount = 0;
+    const prefixStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-`;
+    Object.keys(records).forEach(date => {
+      if (!date.startsWith(prefixStr)) return;
+      const r = records[date];
+      const status = typeof r === 'string' ? r : (r.status || '');
+      const tags = typeof r === 'string' ? [] : (r.tags || []);
+      if (status === 'present') present++;
+      else if (status === 'absent') absent++;
+      if (status) total++;
+      if (tags.includes('小测')) quizCount++;
+      if (tags.includes('单词')) wordCount++;
+    });
+    statsEl.innerHTML = `
+      <div class="stat-item present"><div class="num">${present}</div><div class="label">出勤</div></div>
+      <div class="stat-item absent"><div class="num">${absent}</div><div class="label">缺勤</div></div>
+      <div class="stat-item quiz"><div class="num">${quizCount}</div><div class="label">小测</div></div>
+      <div class="stat-item word"><div class="num">${wordCount}</div><div class="label">单词</div></div>
+    `;
+
+    const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+    const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const today = new Date();
+    const isTodayFn = (d) => today.getFullYear() === currentYear && today.getMonth() === currentMonth && today.getDate() === d;
+
+    let html = weekdays.map(w => `<div class="weekday">${w}</div>`).join('');
+    for (let i = 0; i < firstDay; i++) html += '<div class="day empty"></div>';
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const status = getStatus(currentStudentId, dateStr);
+      const tags = getTags(currentStudentId, dateStr);
+      const todayCls = isTodayFn(d) ? ' today' : '';
+      const clickable = isEditable ? ' clickable' : '';
+      let tagHtml = '';
+      if (tags.includes('小测')) tagHtml += '<span class="tag-badge quiz" onclick="event.stopPropagation();openPaperFromDate(\'' + dateStr + '\',\'小测\')">测</span>';
+      if (tags.includes('单词')) tagHtml += '<span class="tag-badge word" onclick="event.stopPropagation();openPaperFromDate(\'' + dateStr + '\',\'单词\')">词</span>';
+      const clickHandler = isEditable ? `onclick="openDateModal('${dateStr}')"` : '';
+      html += `<div class="day ${status}${todayCls}${clickable}" ${clickHandler}>${d}${tagHtml}</div>`;
+    }
+    calEl.innerHTML = html;
+  }
+
+  // ======================== DATE MODAL ========================
+  function openDateModal(dateStr) {
+    modalDateStr = dateStr;
+    const student = data.students.find(s => s.id === currentStudentId);
+    if (!student) return;
+    const rec = getRecord(currentStudentId, dateStr);
+    modalStatus = rec.status || 'none';
+    modalTags = { '小测': rec.tags.includes('小测'), '单词': rec.tags.includes('单词') };
+    const parts = dateStr.split('-');
+    document.getElementById('modal-date-label').textContent = `${parseInt(parts[1])}月${parseInt(parts[2])}日`;
+    document.getElementById('modal-student-label').textContent = student.name;
+    document.querySelectorAll('.status-btn').forEach(btn => {
+      const s = btn.dataset.status;
+      btn.className = 'status-btn' + (s === modalStatus ? ' active-' + s : '');
+    });
+    updateModalTagUI();
+    document.getElementById('date-modal').classList.add('active');
+  }
+
+  function setModalStatus(status) {
+    modalStatus = status;
+    document.querySelectorAll('.status-btn').forEach(btn => {
+      const s = btn.dataset.status;
+      btn.className = 'status-btn' + (s === status ? ' active-' + s : '');
+    });
+  }
+
+  function toggleModalTag(tag) {
+    modalTags[tag] = !modalTags[tag];
+    updateModalTagUI();
+  }
+
+  function updateModalTagUI() {
+    document.querySelectorAll('.tag-btn').forEach(btn => {
+      const tag = btn.dataset.tag;
+      const isActive = modalTags[tag];
+      const hasPapers = getPapers(currentStudentId, modalDateStr, tag).length > 0;
+      btn.className = 'tag-btn' + (isActive ? ' active-' + (tag === '小测' ? 'quiz' : 'word') : '');
+      const link = document.getElementById('modal-link-' + tag);
+      if (isActive && hasPapers) link.style.display = 'block';
+      else link.style.display = 'none';
+    });
+  }
+
+  function saveDateModal() {
+    const rec = getRecord(currentStudentId, modalDateStr);
+    rec.status = modalStatus === 'none' ? '' : modalStatus;
+    const activeTags = Object.keys(modalTags).filter(t => modalTags[t]);
+    rec.tags = activeTags;
+    if (!rec.papers) rec.papers = {};
+    saveData();
+    closeDateModal();
+    if (userType === 'parent') renderParentView();
+    else renderCalendar('', '');
+    showToast('已保存');
+  }
+
+  function closeDateModal() {
+    document.getElementById('date-modal').classList.remove('active');
+  }
+
+  // ======================== PAPER VIEW ========================
+  function openPaperFromDate(dateStr, tag) {
+    paperStudentId = currentStudentId;
+    paperDateStr = dateStr;
+    paperTag = tag;
+    openPaperView();
+  }
+
+  function openPaper(tag) {
+    paperStudentId = currentStudentId;
+    paperDateStr = modalDateStr;
+    paperTag = tag;
+    openPaperView();
+  }
+
+  function openPaperView() {
+    const student = data.students.find(s => s.id === paperStudentId);
+    if (!student) return;
+    const parts = paperDateStr.split('-');
+    document.getElementById('paper-title').textContent = student.name;
+    document.getElementById('paper-subtitle').textContent = `${parseInt(parts[1])}月${parseInt(parts[2])}日 · ${paperTag}`;
+    closeDateModal();
+    renderPaper();
+    showPage('page-paper');
+  }
+
+  function closePaper() {
+    if (userType === 'teacher') { renderCalendar('', ''); showPage('page-detail'); }
+    else if (userType === 'parent') { renderParentView(); showPage('page-parent'); }
+    else showPage('page-login');
+  }
+
+  function renderPaper() {
+    const images = getPapers(paperStudentId, paperDateStr, paperTag);
+    document.getElementById('paper-count').textContent = '图片 (' + images.length + ')';
+    const grid = document.getElementById('paper-grid');
+    if (images.length === 0) {
+      grid.innerHTML = '<div class="empty-state" style="padding:20px;">暂无图片，请上传</div>';
+      return;
+    }
+    grid.innerHTML = images.map((img, i) => `
+      <div class="paper-item">
+        <img src="${img}" onclick="openLightbox(${i})" data-src="${escapeHtml(img)}" />
+        <button class="paper-del" onclick="deletePaperImage(${i})">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function compressImage(file, maxW, quality) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('读取文件失败'));
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onerror = () => reject(new Error('加载图片失败'));
+        img.onload = function() {
+          let w = img.width, h = img.height;
+          if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadImages(event) {
+    const files = event.target.files;
+    if (!files.length) return;
+    const rec = getRecord(paperStudentId, paperDateStr);
+    if (!rec.papers) rec.papers = {};
+    if (!rec.papers[paperTag]) rec.papers[paperTag] = [];
+    showToast('正在处理图片...');
+    let loaded = 0;
+    let failed = 0;
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) continue;
+      try {
+        // 压缩到 600px 宽、质量 0.4，单张约 20-40KB
+        const dataUrl = await compressImage(file, 600, 0.4);
+        rec.papers[paperTag].push(dataUrl);
+        loaded++;
+      } catch (err) {
+        console.error('压缩图片失败:', err);
+        failed++;
+      }
+    }
+    if (loaded > 0) {
+      if (!rec.tags) rec.tags = [];
+      if (!rec.tags.includes(paperTag)) rec.tags.push(paperTag);
+      saveData();
+      renderPaper();
+      showToast(loaded + ' 张上传成功' + (failed > 0 ? '，' + failed + ' 张失败' : ''));
+    } else {
+      showToast('上传失败，请重试');
+    }
+    event.target.value = '';
+  }
+
+  function deletePaperImage(index) {
+    if (!confirm('确定要删除这张图片吗？')) return;
+    const rec = getRecord(paperStudentId, paperDateStr);
+    if (rec.papers && rec.papers[paperTag]) {
+      rec.papers[paperTag].splice(index, 1);
+      saveData();
+      renderPaper();
+      showToast('已删除');
+    }
+  }
+
+  function openLightbox(index) {
+    const img = document.querySelectorAll('.paper-item img')[index];
+    if (img) {
+      document.getElementById('lightbox-img').src = img.src;
+      document.getElementById('lightbox').classList.add('active');
+    }
+  }
+
+  // ======================== CLEAR MONTH ========================
+  function clearCurrentMonth() {
+    if (!confirm('确定要清除本月的所有记录吗？包括小测和单词图片。')) return;
+    const prefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-`;
+    const records = data.attendance[currentStudentId] || {};
+    Object.keys(records).forEach(date => {
+      if (date.startsWith(prefix)) delete records[date];
+    });
+    saveData();
+    renderCalendar('', '');
+    showToast('本月记录已清除');
+  }
+
+  // ======================== UTILS ========================
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function refreshParentStudentSelect() {
+    const sel = document.getElementById('parent-student-select');
+    const studentsWithCode = data.students.filter(s => s.parentCode);
+    if (studentsWithCode.length === 0) {
+      sel.innerHTML = '<option value="">（暂无可用学生）</option>';
+      return;
+    }
+    sel.innerHTML = studentsWithCode.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+  }
+
+  function renderParentStudentSelect() {
+    refreshParentStudentSelect();
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+  }
+
+  // ======================== INIT ========================
+  (async function init() {
+    await loadData();
+    showPage('page-login');
+    renderParentStudentSelect();
+  })();
+</script>
+</body>
+</html>
